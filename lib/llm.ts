@@ -65,13 +65,13 @@ const ESQUEMA_AUDITORIA = {
   },
 } satisfies Anthropic.Tool.InputSchema;
 
-function modelo(proveedor: "openai" | "anthropic"): string {
+export function modelo(proveedor: "openai" | "anthropic"): string {
   const pedido = process.env.LLM_MODEL?.trim();
   if (proveedor === "anthropic") {
-    // claude-sonnet-4-5 y su snapshot 20250929 se retiraron de la API el 30 nov 2026.
-    // claude-sonnet-4-6 sigue activo y acepta tool_choice forzado. LLM_MODEL lo sustituye.
-    if (!pedido || pedido.startsWith("gpt")) return "claude-sonnet-4-6";
-    return pedido;
+    // Haiku 4.5 responde dentro del límite de 60 s de Vercel y acepta tool_choice forzado.
+    // ANTHROPIC_MODEL lo sustituye. LLM_MODEL también, si no es un modelo de OpenAI.
+    if (pedido && !pedido.startsWith("gpt") && !process.env.ANTHROPIC_MODEL?.trim()) return pedido;
+    return (process.env.ANTHROPIC_MODEL || "claude-haiku-4-5").trim() || "claude-haiku-4-5";
   }
   if (!pedido || pedido.startsWith("claude")) return "gpt-4o-mini";
   return pedido;
@@ -155,7 +155,13 @@ async function juzgarOpenAI(texto: string): Promise<JuicioLLM> {
 }
 
 async function juzgarAnthropic(texto: string): Promise<JuicioLLM> {
-  const cliente = new Anthropic({ apiKey: llave("ANTHROPIC_API_KEY") });
+  // 50 s y sin reintentos: si el aviso tarda, /api/audit cae al motor determinista
+  // antes del 504 de Vercel (maxDuration = 60). El SDK reintenta por defecto.
+  const cliente = new Anthropic({
+    apiKey: llave("ANTHROPIC_API_KEY"),
+    timeout: 50_000,
+    maxRetries: 0,
+  });
   // El SDK manda anthropic-version 2026-10-21. En esa versión, temperature responde 400.
   const respuesta = await cliente.messages.create({
     model: modelo("anthropic"),
