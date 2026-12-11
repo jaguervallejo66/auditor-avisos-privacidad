@@ -85,22 +85,30 @@ function TarjetaCriterio({ hallazgo }: { hallazgo: HallazgoCriterio }) {
         </p>
       ) : null}
       {hallazgo.evidencia_aviso ? (
-        <blockquote className="mt-4 border-l-2 border-[#8d6a2f] pl-3 text-sm leading-relaxed text-[#1c2430]">
+        <blockquote className="mt-4 border-l-2 border-[#8d6a2f] pl-3 text-sm leading-relaxed break-words whitespace-normal text-[#1c2430]">
           <span className="mb-1 block text-xs font-semibold tracking-wide text-[#8d6a2f] uppercase">
             Cita del aviso
           </span>
-          “{hallazgo.evidencia_aviso}”
+          <span data-testid={`cita-${hallazgo.id}`} className="break-words">“{hallazgo.evidencia_aviso}”</span>
         </blockquote>
       ) : null}
-      <p className="mt-4 text-[15px] leading-relaxed text-[#243044]">{hallazgo.explicacion}</p>
+      <p className="mt-4 text-[15px] leading-relaxed break-words text-[#243044]">{hallazgo.explicacion}</p>
       <details className="legal-details mt-4 rounded-xl bg-[#f6f1e7] px-4 py-3">
         <summary className="text-sm font-semibold text-[#0f4c5c]">Ver artículo literal</summary>
-        <p className="legal-pre mt-3 text-[#243044]">{hallazgo.articulo_literal}</p>
+        <p className="legal-pre mt-3 break-words text-[#243044]">{hallazgo.articulo_literal}</p>
       </details>
-      {hallazgo.clausula_sugerida ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#efe6d6] pt-4">
-          <p className="text-sm text-[#5c564c]">Cláusula sugerida para que el abogado la revise.</p>
-          <BotonCopiar texto={hallazgo.clausula_sugerida} etiqueta="Copiar cláusula" />
+      {hallazgo.clausula_sugerida?.trim() ? (
+        <div className="mt-4 border-t border-[#efe6d6] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[#5c564c]">Cláusula sugerida para que el abogado la revise.</p>
+            <BotonCopiar texto={hallazgo.clausula_sugerida.trim()} etiqueta="Copiar cláusula" />
+          </div>
+          <p
+            data-testid={`clausula-${hallazgo.id}`}
+            className="legal-pre mt-3 break-words text-[15px] text-[#243044]"
+          >
+            {hallazgo.clausula_sugerida.trim()}
+          </p>
         </div>
       ) : null}
     </article>
