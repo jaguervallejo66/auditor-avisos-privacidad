@@ -62,12 +62,166 @@ interface Analisis {
   consentimientoExpreso: boolean;
 }
 
+const MAX_CITA = 300;
+const MARCA_INICIO = "\uE000";
+const MARCA_FIN = "\uE001";
+
 function fragmento(texto: string, pattern: RegExp): string | null {
-  const marcado = new RegExp(pattern.source, pattern.flags.replace("g", ""));
+  return extraerCita(texto, pattern);
+}
+
+/**
+ * Cita del aviso alrededor del hallazgo: se abre hasta la oración
+ * (punto, salto de línea o punto y coma), se limpian restos de tablas
+ * pegadas y, si hay que recortar, se corta en un espacio y se marca con ….
+ */
+export function extraerCita(texto: string, pattern: RegExp): string | null {
+  const marcado = new RegExp(pattern.source, pattern.flags.replace(/g/g, ""));
   const coincidencia = marcado.exec(texto);
-  if (!coincidencia) return null;
-  const cita = coincidencia[0].trim();
-  return cita.length > 0 ? cita : null;
+  if (!coincidencia || coincidencia[0].trim().length === 0) return null;
+
+  const matchInicio = coincidencia.index;
+  const matchFin = matchInicio + coincidencia[0].length;
+  const inicioOracion = limiteAnterior(texto, matchInicio);
+  const finOracion = limitePosterior(texto, matchFin);
+  const segmento =
+    texto.slice(inicioOracion, matchInicio) +
+    MARCA_INICIO +
+    texto.slice(matchInicio, matchFin) +
+    MARCA_FIN +
+    texto.slice(matchFin, finOracion);
+  const normalizado = normalizarCita(segmento);
+  const posInicio = normalizado.indexOf(MARCA_INICIO);
+  const posFin = normalizado.indexOf(MARCA_FIN);
+  if (posInicio < 0 || posFin < posInicio) {
+    const limpio = normalizado.replaceAll(MARCA_INICIO, "").replaceAll(MARCA_FIN, "").trim();
+    return limpio.length > 0 ? limpio : null;
+  }
+
+  const antes = normalizado.slice(0, posInicio);
+  const ancla = normalizado.slice(posInicio + MARCA_INICIO.length, posFin);
+  const despues = normalizado.slice(posFin + MARCA_FIN.length);
+  const cita = compactarCita(`${antes}${ancla}${despues}`);
+  if (cita.length === 0) return null;
+  const anclaInicio = compactarCita(`${antes}${ancla}`).length - compactarCita(ancla).length;
+  const anclaFin = anclaInicio + compactarCita(ancla).length;
+  return recortarCita(cita, Math.max(0, anclaInicio), Math.min(cita.length, Math.max(anclaInicio, anclaFin)));
+}
+
+function compactarCita(valor: string): string {
+  return valor.replace(/ {2,}/g, " ").trim();
+}
+
+function normalizarCita(valor: string): string {
+  return compactarCita(
+    valor
+      .replace(/\u00a0/g, " ")
+      .replace(/(?:[✓✔][ \t\u00a0]*){2,}/g, " ✓ ")
+      .replace(/[✓✔]+/g, " ✓ ")
+      .replace(/\s+/g, " "),
+  );
+}
+
+function esCorteDeOracion(texto: string, indice: number): boolean {
+  const caracter = texto[indice];
+  if (caracter === "\n" || caracter === "\r" || caracter === ";") return true;
+  if (caracter !== ".") return false;
+  const siguiente = texto[indice + 1];
+  if (siguiente && !/\s/.test(siguiente)) return false;
+  const previo = texto.slice(Math.max(0, indice - 12), indice);
+  const token = /([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{1,8})$/.exec(previo)?.[1] ?? "";
+  if (token.length === 1) return false;
+  if (/^(?:art|arts|av|no|sr|sra|dr|dra|etc|pag|pág|num|núm|inc|vol|ed|lic|cp)$/i.test(token)) return false;
+  return true;
+}
+
+function limiteAnterior(texto: string, desde: number): number {
+  for (let indice = desde - 1; indice >= 0; indice -= 1) {
+    if (esCorteDeOracion(texto, indice)) return indice + 1;
+  }
+  return 0;
+}
+
+function limitePosterior(texto: string, desde: number): number {
+  for (let indice = desde; indice < texto.length; indice += 1) {
+    if (esCorteDeOracion(texto, indice)) return indice + 1;
+  }
+  return texto.length;
+}
+
+function esBordeDePalabra(texto: string, indice: number): boolean {
+  if (indice <= 0 || indice >= texto.length) return true;
+  return /\s/.test(texto[indice - 1] ?? "") || /\s/.test(texto[indice] ?? "");
+}
+
+function saltarEspacios(texto: string, indice: number): number {
+  let cursor = indice;
+  while (cursor < texto.length && /\s/.test(texto[cursor] ?? "")) cursor += 1;
+  return cursor;
+}
+
+function retrocederEspacios(texto: string, indice: number): number {
+  let cursor = indice;
+  while (cursor > 0 && /\s/.test(texto[cursor - 1] ?? "")) cursor -= 1;
+  return cursor;
+}
+
+function inicioDePalabra(texto: string, indice: number): number {
+  let cursor = indice;
+  while (cursor > 0 && !/\s/.test(texto[cursor - 1] ?? "")) cursor -= 1;
+  return cursor;
+}
+
+function finDePalabra(texto: string, indice: number): number {
+  let cursor = indice;
+  while (cursor < texto.length && !/\s/.test(texto[cursor] ?? "")) cursor += 1;
+  return cursor;
+}
+
+function ajustarInicio(texto: string, indice: number, anclaInicio: number): number {
+  if (indice <= 0) return 0;
+  if (esBordeDePalabra(texto, indice)) return saltarEspacios(texto, indice);
+  const siguiente = saltarEspacios(texto, finDePalabra(texto, indice));
+  if (siguiente <= anclaInicio) return siguiente;
+  return inicioDePalabra(texto, indice);
+}
+
+function ajustarFin(texto: string, indice: number, anclaFin: number): number {
+  if (indice >= texto.length) return texto.length;
+  if (esBordeDePalabra(texto, indice)) return retrocederEspacios(texto, indice);
+  const anterior = retrocederEspacios(texto, inicioDePalabra(texto, indice));
+  if (anterior >= anclaFin) return anterior;
+  return finDePalabra(texto, indice);
+}
+
+function recortarCita(texto: string, anclaInicio: number, anclaFin: number): string {
+  if (texto.length <= MAX_CITA) return texto;
+
+  let desde = anclaInicio;
+  let hasta = Math.max(anclaFin, anclaInicio);
+  if (hasta - desde >= MAX_CITA) {
+    hasta = ajustarFin(texto, desde + MAX_CITA, anclaFin);
+    if (hasta <= desde) hasta = finDePalabra(texto, desde);
+    const cuerpo = texto.slice(desde, hasta).trim();
+    return hasta < texto.length ? `${cuerpo}…` : cuerpo;
+  }
+
+  let presupuesto = MAX_CITA - (hasta - desde);
+  const aLaIzquierda = Math.min(desde, Math.floor(presupuesto / 2));
+  desde -= aLaIzquierda;
+  presupuesto -= aLaIzquierda;
+  hasta = Math.min(texto.length, hasta + presupuesto);
+  if (hasta - desde < MAX_CITA) desde = Math.max(0, hasta - MAX_CITA);
+
+  desde = ajustarInicio(texto, desde, anclaInicio);
+  hasta = ajustarFin(texto, hasta, anclaFin);
+  if (hasta <= desde) return texto.slice(anclaInicio, anclaFin).trim() || texto;
+
+  const cuerpo = texto.slice(desde, hasta).trim();
+  const recorteInicio = desde > 0;
+  const recorteFin = hasta < texto.length;
+  if (!recorteInicio && !recorteFin) return cuerpo;
+  return `${recorteInicio ? "…" : ""}${cuerpo}${recorteFin ? "…" : ""}`;
 }
 
 export function detectarSenalesLey2010(texto: string): string[] {
@@ -730,6 +884,12 @@ function evaluar(texto: string, analisis: Analisis): Record<CriterioId, Eval> {
   };
 }
 
+function textoUtil(valor: string | null | undefined): string | null {
+  if (typeof valor !== "string") return null;
+  const limpio = valor.trim();
+  return limpio.length > 0 ? limpio : null;
+}
+
 function evidenciaSegura(texto: string, propuesta: string | null | undefined, respaldo: string | null): string | null {
   if (!propuesta) return respaldo;
   const limpia = propuesta.trim();
@@ -924,12 +1084,12 @@ function materializar(
       (modeloCoincide ? delModelo?.evidencia_aviso : undefined) ?? curada?.evidencia_aviso,
       evalucion.evidencia,
     );
-    const clausulaPropuesta =
-      evalucion.estado === "cumple" || evalucion.estado === "no_aplica"
-        ? null
-        : (modeloCoincide ? delModelo?.clausula_sugerida : undefined) ??
-          curada?.clausula_sugerida ??
-          evalucion.clausula;
+    const clausulaPropuesta = falla(evalucion.estado)
+      ? textoUtil(modeloCoincide ? delModelo?.clausula_sugerida : null) ??
+        textoUtil(curada?.clausula_sugerida) ??
+        textoUtil(evalucion.clausula) ??
+        textoUtil(CLAUSULAS[id])
+      : null;
     const conflicto = Boolean(delModelo && delModelo.estado !== evalucion.estado);
     const regla = evalucion.regla ?? (conflicto ? "Prevalece la regla determinista" : undefined);
 

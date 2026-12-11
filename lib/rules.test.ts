@@ -8,6 +8,7 @@ import {
   auditarAviso,
   calcularExposicion,
   detectarSenalesLey2010,
+  extraerCita,
 } from "./rules";
 import { CRITERIO_IDS, type CriterioId, type EstadoCriterio, type JuicioLLM } from "./types";
 
@@ -242,6 +243,102 @@ describe("el modelo no pisa las reglas", () => {
       "AVISO DE PRIVACIDAD SIMPLIFICADO. Comercial del Centro, S.A. de C.V., domicilio en Calle 1. Finalidad: vender.",
     );
     assert.ok(senales.some((senal) => /II y IV/.test(senal)));
+  });
+});
+
+describe("citas del aviso", () => {
+  it("abre la cita hasta la oración, separa palomitas y no corta a mitad de palabra", () => {
+    const texto =
+      "Nota previa del responsable.\nDatos financieros y patrimoniales.✓✓✓Identificadores en línea.✓✓✓Interacciones posteriores del titular.";
+    const cita = extraerCita(texto, /datos\s+financieros.{0,24}/i);
+    assert.equal(
+      cita,
+      "Datos financieros y patrimoniales. ✓ Identificadores en línea. ✓ Interacciones posteriores del titular.",
+    );
+    assert.equal(/Identif(?!icadores)/.test(cita ?? ""), false);
+    assert.equal(/Interac(?!ciones)/.test(cita ?? ""), false);
+    assert.equal(/[✓✔]{2,}/.test(cita ?? ""), false);
+    assert.equal(cita?.includes("…"), false);
+  });
+
+  it("recorta en el límite de la palabra y marca el corte con puntos suspensivos", () => {
+    const izquierda = Array.from({ length: 40 }, (_, indice) => `previo${indice}`);
+    const derecha = Array.from({ length: 40 }, (_, indice) => `posterior${indice}`);
+    const texto = `Antes.\n${izquierda.join(" ")} Datos financieros aqui mismo ${derecha.join(" ")}. Después.`;
+    const cita = extraerCita(texto, /Datos financieros/);
+    assert.ok(cita);
+    assert.ok(cita.length <= 320, `largo ${cita.length}`);
+    assert.match(cita, /^…/);
+    assert.match(cita, /…$/);
+    assert.match(cita, /Datos financieros/);
+    const cuerpo = cita.replace(/^…/, "").replace(/…$/, "");
+    assert.equal(cuerpo.startsWith(" "), false);
+    assert.equal(cuerpo.endsWith(" "), false);
+    const palabras = new Set([...izquierda, ...derecha, "Datos", "financieros", "aqui", "mismo"]);
+    for (const token of cuerpo.split(" ")) {
+      assert.equal(palabras.has(token), true, token);
+    }
+    assert.equal(cuerpo.includes("Antes"), false);
+    assert.equal(cuerpo.includes("Después"), false);
+  });
+
+  it("no parte abreviaturas como S.A. al buscar el domicilio", () => {
+    const texto = "Acme, S.A. de C.V., con domicilio en Calle Libertad 10. Siguiente oración del aviso.";
+    const cita = extraerCita(texto, /domicilio.{0,12}/i);
+    assert.match(cita ?? "", /S\.A\. de C\.V\., con domicilio en Calle Libertad 10\./);
+    assert.equal(cita?.includes("Siguiente"), false);
+  });
+});
+
+describe("cláusulas de hallazgos incompletos o ausentes", () => {
+  it("el modo determinista siempre propone una cláusula y el art. 7 financiero no queda vacío", () => {
+    const aviso = [
+      "Taller del Centro, S.A. de C.V., con domicilio en Calle Reforma 100, Colonia Centro, C.P. 06000, Ciudad de México.",
+      "Recabamos datos personales de identificación y contacto: nombre y correo electrónico.",
+      "Tratamos datos financieros y patrimoniales.✓✓✓Identificadores en línea.✓✓✓Interacciones de pago con la cuenta bancaria y la CLABE.",
+      "También tratamos datos personales sensibles de salud. Al contratar, usted otorga su consentimiento tácito.",
+      "Los datos serán utilizados para cobrar el servicio y enviar promociones.",
+    ].join("\n");
+    const resultado = auditarAviso(aviso);
+    const art7 = resultado.hallazgos.find((hallazgo) => hallazgo.id === "art7_financieros_expreso");
+    const art8 = resultado.hallazgos.find((hallazgo) => hallazgo.id === "art8_sensibles_escrito");
+    assert.equal(art7?.estado, "incompleto");
+    assert.equal(art7?.regla_aplicada, "Consentimiento de datos financieros");
+    assert.match(art7?.clausula_sugerida ?? "", /artículo 7/i);
+    assert.match(art7?.evidencia_aviso ?? "", /financieros/);
+    assert.equal(/[✓✔]{2,}/.test(art7?.evidencia_aviso ?? ""), false);
+    assert.equal(art7?.evidencia_aviso?.endsWith("Interac"), false);
+    assert.equal(art8?.estado, "incompleto");
+    assert.match(art8?.clausula_sugerida ?? "", /artículo 8/i);
+    for (const hallazgo of resultado.hallazgos) {
+      if (hallazgo.estado === "incompleto" || hallazgo.estado === "ausente") {
+        assert.ok(hallazgo.clausula_sugerida?.trim(), hallazgo.id);
+      }
+    }
+  });
+
+  it("si el modelo coincide pero deja la cláusula en blanco, se usa el texto determinista", () => {
+    const base = auditarAviso(caso1.texto);
+    const juicio: JuicioLLM = {
+      criterios: base.hallazgos.map((hallazgo) => ({
+        id: hallazgo.id,
+        estado: hallazgo.estado,
+        evidencia_aviso: null,
+        explicacion: hallazgo.explicacion,
+        clausula_sugerida: hallazgo.id === "art15_fr4_limitar_uso" ? "Cláusula concreta del modelo para limitar el uso." : "   ",
+      })),
+    };
+    const resultado = aplicarReglas(caso1.texto, juicio, "fallback");
+    const limitar = resultado.hallazgos.find((hallazgo) => hallazgo.id === "art15_fr4_limitar_uso");
+    assert.equal(limitar?.clausula_sugerida, "Cláusula concreta del modelo para limitar el uso.");
+    for (const hallazgo of resultado.hallazgos) {
+      if (hallazgo.estado === "incompleto" || hallazgo.estado === "ausente") {
+        assert.ok(hallazgo.clausula_sugerida?.trim(), hallazgo.id);
+        assert.notEqual(hallazgo.clausula_sugerida?.trim(), "");
+      } else {
+        assert.equal(hallazgo.clausula_sugerida, null, hallazgo.id);
+      }
+    }
   });
 });
 

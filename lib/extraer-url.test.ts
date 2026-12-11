@@ -65,6 +65,55 @@ describe("html del aviso", () => {
     );
   });
 
+  it("descarta el doctype y el chrome, y separa listas y celdas", () => {
+    const relleno = "Tratamos datos personales para prestar el servicio y atender solicitudes del titular. ".repeat(12);
+    const html = `<!doctype html><!-- comentario interno -->
+      <html><head><title>Aviso secreto del título</title><script>secretoInterno()</script></head>
+      <body>
+        <header>Menú superior</header>
+        <nav>Inicio</nav>
+        <main>
+          <p>${relleno}</p>
+          <ul>
+            <li>Datos de identificación</li>
+            <li>Datos de contacto</li>
+          </ul>
+          <table>
+            <tr><th>Dato</th><th></th><th>Finalidad</th></tr>
+            <tr><td>Nombre</td><td></td><td>Facturar</td></tr>
+          </table>
+          <p>financiero.</p><p>Exhibir y/o comercializar</p>
+        </main>
+        <aside>Banner lateral</aside>
+        <footer>Pie de página</footer>
+      </body></html>`;
+    const texto = limpiarHtml(html);
+    assert.equal(/<!doctype/i.test(texto), false);
+    assert.equal(texto.toLowerCase().includes("doctype"), false);
+    assert.equal(texto.includes("comentario interno"), false);
+    assert.equal(texto.includes("Aviso secreto"), false);
+    assert.equal(texto.includes("secretoInterno"), false);
+    assert.equal(texto.includes("Menú superior"), false);
+    assert.equal(texto.includes("Inicio"), false);
+    assert.equal(texto.includes("Banner lateral"), false);
+    assert.equal(texto.includes("Pie de página"), false);
+    assert.match(texto, /Datos de identificación\nDatos de contacto/);
+    assert.match(texto, /Dato \| Finalidad\nNombre \| Facturar/);
+    assert.equal(texto.includes("| |"), false);
+    assert.equal(/\|[ \t]*$/m.test(texto), false);
+    assert.match(texto, /financiero\.\nExhibir y\/o comercializar/);
+  });
+
+  it("no se queda con un main corto y conserva el resto del cuerpo", () => {
+    const html = `<!doctype html><html><body><header>Menú</header><main><p>Corto</p></main><p>Texto del cuerpo que debe conservarse.</p><footer>Pie</footer></body></html>`;
+    const texto = limpiarHtml(html);
+    assert.match(texto, /Corto/);
+    assert.match(texto, /Texto del cuerpo que debe conservarse\./);
+    assert.equal(texto.includes("Menú"), false);
+    assert.equal(texto.includes("Pie"), false);
+    assert.equal(/<!doctype/i.test(texto), false);
+  });
+
   it("no trata una portada breve como aviso", () => {
     assert.equal(pareceAvisoDePrivacidad("Bienvenido. Consulte nuestro aviso de privacidad."), false);
   });

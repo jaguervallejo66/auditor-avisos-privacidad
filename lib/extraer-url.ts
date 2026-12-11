@@ -122,10 +122,77 @@ export function normalizarEspacios(texto: string): string {
   return texto.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 
+const RUIDO_HTML = "title, script, style, noscript, svg, iframe, nav, header, footer, aside";
+const MINIMO_CONTENEDOR = 400;
+
 export function limpiarHtml(html: string): string {
-  const documento = parse(html, { blockTextElements: { script: false, style: false, noscript: false } });
-  documento.querySelectorAll("script, style, noscript, svg").forEach((nodo) => nodo.remove());
-  return normalizarEspacios(documento.text);
+  const preliminar = html.replace(/<!doctype\b[^>]*>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
+  const documento = parse(preliminar, { blockTextElements: { script: false, style: false, noscript: false } });
+  documento.querySelectorAll(RUIDO_HTML).forEach((nodo) => nodo.remove());
+  const contenedor = contenedorSustancial(documento);
+  return textoLegibleDesdeHtml(contenedor ? contenedor.innerHTML : documento.innerHTML);
+}
+
+function contenedorSustancial(documento: HTMLElement): HTMLElement | null {
+  const main = masLargo(documento.querySelectorAll("main"));
+  if (main) return main;
+  return masLargo(documento.querySelectorAll("article"));
+}
+
+function masLargo(nodos: HTMLElement[]): HTMLElement | null {
+  let elegido: HTMLElement | null = null;
+  let largo = 0;
+  for (const nodo of nodos) {
+    const medida = nodo.text.replace(/\s+/g, " ").trim().length;
+    if (medida >= MINIMO_CONTENEDOR && medida > largo) {
+      elegido = nodo;
+      largo = medida;
+    }
+  }
+  return elegido;
+}
+
+function textoLegibleDesdeHtml(fragmento: string): string {
+  const conSeparadores = fragmento
+    .replace(/<!doctype\b[^>]*>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/&nbsp;|&#160;|&#x0*a0;/gi, " ")
+    .replace(/<br\b[^>]*>\s*/gi, "\n")
+    .replace(/<hr\b[^>]*>\s*/gi, "\n")
+    .replace(/<\/(?:p|div|li|tr|h[1-6]|section|article|blockquote)>\s*/gi, "\n")
+    .replace(/<t[dh]\b[^>]*>\s*<\/t[dh]>[ \t]*/gi, " ")
+    .replace(/<\/t[dh]>[ \t]*/gi, " | ");
+  const sinEtiquetas = conSeparadores.replace(/<[^>]*>/g, "");
+  return normalizarLineasHtml(decodificarEntidades(sinEtiquetas));
+}
+
+function decodificarEntidades(texto: string): string {
+  if (!texto.includes("&")) return texto;
+  return texto.replace(/&(#x?[0-9a-f]+|[a-z][a-z0-9]+);/gi, (entidad) => {
+    const nodo = parse(`<span>${entidad}</span>`);
+    const decodificado = nodo.querySelector("span")?.text;
+    return decodificado && decodificado !== entidad ? decodificado : entidad;
+  });
+}
+
+function normalizarLineasHtml(texto: string): string {
+  const lineas = texto.split("\n").map((linea) => limpiarPipes(linea.replace(/\u00a0/g, " ")));
+  return lineas.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function limpiarPipes(linea: string): string {
+  let actual = linea.replace(/[ \t]+/g, " ").trim();
+  let previo = "";
+  while (actual !== previo) {
+    previo = actual;
+    actual = actual.replace(/\|\s*\|/g, "|");
+  }
+  return actual
+    .replace(/^\|+\s*/, "")
+    .replace(/\s*\|+$/, "")
+    .replace(/\s*\|\s*/g, " | ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }
 
 export function pareceAvisoDePrivacidad(texto: string): boolean {
