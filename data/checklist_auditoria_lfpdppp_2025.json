@@ -1,0 +1,74 @@
+[
+  {
+    "id": "R01",
+    "criterio": "Identidad y domicilio del responsable",
+    "fundamento": "Art. 15, fracción I",
+    "obligatorio_simplificado": true,
+    "infraccion": "Art. 58, fr. V",
+    "multa_uma": "100 a 160,000 UMAs (Art. 59, fr. II)"
+  },
+  {
+    "id": "R02",
+    "criterio": "Datos personales sometidos a tratamiento, identificando los sensibles",
+    "fundamento": "Art. 15, fracción II; Art. 8",
+    "obligatorio_simplificado": true,
+    "infraccion": "Art. 58, fr. V y XIII",
+    "multa_uma": "100 a 160,000 UMAs / hasta 2x en sensibles (Art. 59, fr. II, III y IV)"
+  },
+  {
+    "id": "R03",
+    "criterio": "Finalidades del tratamiento, distinguiendo las que requieren consentimiento",
+    "fundamento": "Art. 15, fracción III; Art. 11",
+    "obligatorio_simplificado": true,
+    "infraccion": "Art. 58, fr. V y IX",
+    "multa_uma": "100 a 160,000 UMAs (fr. V) / 200 a 320,000 UMAs (fr. IX)"
+  },
+  {
+    "id": "R04",
+    "criterio": "Opciones y medios para limitar el uso o divulgación de los datos",
+    "fundamento": "Art. 15, fracción IV",
+    "obligatorio_simplificado": true,
+    "infraccion": "Art. 58, fr. V",
+    "multa_uma": "100 a 160,000 UMAs (Art. 59, fr. II)"
+  },
+  {
+    "id": "R05",
+    "criterio": "Mecanismos, medios y procedimientos para ejercer derechos ARCO (plazo 20 días, gratuidad y área/persona de datos personales)",
+    "fundamento": "Art. 15, fracción V; Arts. 21, 29, 31 y 34",
+    "obligatorio_simplificado": false,
+    "infraccion": "Art. 58, fr. I, V y XVII",
+    "multa_uma": "100 a 160,000 UMAs (fr. V) / 200 a 320,000 UMAs (fr. XVII)"
+  },
+  {
+    "id": "R06",
+    "criterio": "Procedimiento y medio para comunicar cambios al aviso de privacidad",
+    "fundamento": "Art. 15, fracción VI",
+    "obligatorio_simplificado": false,
+    "infraccion": "Art. 58, fr. V",
+    "multa_uma": "100 a 160,000 UMAs (Art. 59, fr. II)"
+  },
+  {
+    "id": "R07",
+    "criterio": "Transferencias a terceros: indicación de terceros/finalidades y cláusula para aceptar o rechazar la transferencia (salvo excepciones Art. 36)",
+    "fundamento": "Arts. 35 y 36",
+    "obligatorio_simplificado": false,
+    "infraccion": "Art. 58, fr. X, XII y XIII",
+    "multa_uma": "200 a 320,000 UMAs (Art. 59, fr. III)"
+  },
+  {
+    "id": "R08",
+    "criterio": "Consentimiento expreso (financieros/patrimoniales) y expreso por escrito (sensibles) + revocación",
+    "fundamento": "Arts. 7 y 8",
+    "obligatorio_simplificado": false,
+    "infraccion": "Art. 58, fr. IV y XIII",
+    "multa_uma": "100 a 160,000 UMAs (fr. IV) / 200 a 320,000 UMAs (fr. XIII; hasta 2x sensibles)"
+  },
+  {
+    "id": "R09",
+    "criterio": "Actualización a LFPDPPP 2025: referencia a Secretaría Anticorrupción y Buen Gobierno (no INAI ni ley abrogada de 2010)",
+    "fundamento": "Art. 2, fr. XIII; Art. 38; Decreto DOF 20-03-2025",
+    "obligatorio_simplificado": false,
+    "infraccion": "Art. 58, fr. IV y XIX",
+    "multa_uma": "Riesgo de desactualización regulatoria"
+  }
+]
