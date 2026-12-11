@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-source), "Segoe UI", sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: #efeae1;
+  color: #1c2430;
+}
+
+.legal-details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.legal-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.legal-pre {
+  white-space: pre-wrap;
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
