@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { hayLlaveDeModelo, prepararAviso } from "./llm";
+import { hayLlaveDeModelo, modelo, prepararAviso } from "./llm";
 
-const CLAVES = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"] as const;
+const CLAVES = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "LLM_MODEL", "ANTHROPIC_MODEL"] as const;
 const previas = Object.fromEntries(CLAVES.map((nombre) => [nombre, process.env[nombre]]));
 
 afterEach(() => {
@@ -24,6 +24,32 @@ describe("hayLlaveDeModelo", { concurrency: 1 }, () => {
     delete process.env.OPENAI_API_KEY;
     process.env.ANTHROPIC_API_KEY = " sk-ant-test ";
     assert.equal(hayLlaveDeModelo(), true);
+  });
+});
+
+describe("modelo de Anthropic", { concurrency: 1 }, () => {
+  it("usa claude-haiku-4-5 si no hay override", () => {
+    delete process.env.ANTHROPIC_MODEL;
+    delete process.env.LLM_MODEL;
+    assert.equal(modelo("anthropic"), "claude-haiku-4-5");
+  });
+
+  it("ANTHROPIC_MODEL sustituye el default y recorta espacios", () => {
+    process.env.ANTHROPIC_MODEL = " claude-sonnet-4-6 ";
+    process.env.LLM_MODEL = "claude-opus-4-5";
+    assert.equal(modelo("anthropic"), "claude-sonnet-4-6");
+  });
+
+  it("ignora un ANTHROPIC_MODEL vacío y un LLM_MODEL de OpenAI", () => {
+    process.env.ANTHROPIC_MODEL = "   ";
+    process.env.LLM_MODEL = "gpt-4o-mini";
+    assert.equal(modelo("anthropic"), "claude-haiku-4-5");
+  });
+
+  it("LLM_MODEL de Claude sustituye el default si ANTHROPIC_MODEL no está", () => {
+    delete process.env.ANTHROPIC_MODEL;
+    process.env.LLM_MODEL = "claude-sonnet-4-6";
+    assert.equal(modelo("anthropic"), "claude-sonnet-4-6");
   });
 });
 

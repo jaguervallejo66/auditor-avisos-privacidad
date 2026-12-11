@@ -73,4 +73,4 @@ Las claves operativas son las de `por_criterio` en el JSON de artículos. El che
 
 Vea `.env.example`. No hay secretos en el repositorio. Las claves solo viven en `.env.local`.
 
-`LLM_PROVIDER=openai` usa `OPENAI_API_KEY`. `anthropic` usa `ANTHROPIC_API_KEY`. Si el modelo no responde, la auditoría cae al modo determinista.
+`LLM_PROVIDER=openai` usa `OPENAI_API_KEY`. `anthropic` usa `ANTHROPIC_API_KEY` y, por defecto, `claude-haiku-4-5` (`ANTHROPIC_MODEL` lo sustituye). La llamada a Anthropic corta a los 50 segundos y no reintenta; si el modelo no responde, la auditoría cae al modo determinista.
