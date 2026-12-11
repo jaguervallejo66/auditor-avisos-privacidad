@@ -5,6 +5,8 @@ import { aplicarReglas } from "@/lib/rules";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+export const maxDuration = 60;
+
 const cuerpoSchema = z.object({
   texto: z.string().trim().min(30).max(80_000),
 });
@@ -28,7 +30,7 @@ export async function POST(request: Request) {
   const { texto } = cuerpo.data;
   const caso = identificarCaso(texto);
   const narrativa = caso ? narrativaPorCaso(caso.id) : null;
-  const mockForzado = process.env.MOCK_MODE === "true";
+  const mockForzado = process.env.MOCK_MODE?.trim().toLowerCase() === "true";
   const hayLlave = hayLlaveDeModelo();
 
   if (mockForzado || !hayLlave) {
@@ -40,7 +42,8 @@ export async function POST(request: Request) {
     const juicio = await juzgarConLLM(texto);
     const resultado = aplicarReglas(texto, juicio, "llm");
     return NextResponse.json(resultado);
-  } catch {
+  } catch (err) {
+    console.error("[audit] LLM failed, falling back:", err);
     const resultado = aplicarReglas(texto, null, "fallback", narrativa);
     return NextResponse.json(resultado);
   }
